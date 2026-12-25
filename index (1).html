@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ورشة الدودة</title>
+<meta name="description" content="صمّم سكن دودة بمقاس 1920×640: ارفع صورة أو اختر الألوان، عدّل التموج والظل، وحمّل السكن.">
+<link rel="canonical" href="https://wwjawad.github.io/worm/">
+<link rel="icon" type="image/png" sizes="192x192" href="https://wwjawad.github.io/worm/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ورشة الدودة">
+<meta property="og:description" content="صمّم سكن دودة بمقاس 1920×640: ارفع صورة أو اختر الألوان، عدّل التموج والظل، وحمّل السكن.">
+<meta property="og:url" content="https://wwjawad.github.io/worm/">
+<meta property="og:image" content="https://wwjawad.github.io/worm/preview.png">
+<meta name="claude:search" content="موقع لتصميم سكنات دودة بمقاس 1920×640. ترفع صورة أو تختار ألوان، تعدل التموج والظل، وتحمل الناتج. Worm skin maker.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e8f3ef;--ink:#14332c;--card:#fff;--a:#6d3fd1;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10211d;--ink:#e4f4ee;--card:#19312b;--a:#b79cff;--on:#1b1038}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10211d;--ink:#e4f4ee;--card:#19312b;--a:#b79cff;--on:#1b1038}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px "Baloo Bhaijaan 2",system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px}
+h1{font-size:2.3rem;font-weight:800;margin:0}
+p{margin:4px 0 14px}
+canvas{display:block;width:100%}
+#seam{border-radius:8px;margin-bottom:6px}
+section{background:var(--card);border-radius:20px;padding:16px;margin:14px 0}
+label{display:block;margin:8px 0}
+input[type=range]{width:100%;accent-color:var(--a)}
+.btn{display:block;width:100%;text-align:center;background:var(--a);color:var(--on);border:0;border-radius:99px;padding:12px;font:800 1rem inherit;font-family:inherit;cursor:pointer}
+.colors{display:flex;gap:8px;margin-top:12px}
+.colors input{flex:1;height:40px;border:0;background:none;padding:0}
+.file{position:absolute;opacity:0;width:1px}
+.file:focus+.btn{outline:3px solid var(--ink)}
+:root:root:root{color-scheme:dark;--bg:#121214;--ink:#f2f2f2;--card:transparent;--a:#9cc7ff;--on:#0b1a2e}
+h1,p,label{text-align:center}
+section{padding:0}
+#seam{border-radius:0}
+</style>
+</head>
+<body>
+<main>
+<h1>ورشة الدودة</h1>
+<p>ارفع صورة سكن بقياس 1920×640</p>
+<section>
+<input class="file" id="file" type="file" accept="image/*">
+<label class="btn" for="file">اختيار ملف</label>
+<div class="colors">
+<input type="color" value="#ffa236" aria-label="اللون العلوي">
+<input type="color" value="#ffffff" aria-label="اللون الأوسط">
+<input type="color" value="#83c23c" aria-label="اللون السفلي">
+</div>
+</section>
+<p style="margin:10px 0 4px">ألوان التوهج حول الحواف (9)</p>
+<div class="colors" id="glows" style="margin:0 0 16px;gap:3px"></div>
+<canvas id="circles" width="1120" height="300" aria-label="معاينة الدوائر"></canvas>
+<p style="text-align:center;margin:14px 0 8px">فحص التكرار (الخط المتقطع = مكان التقاء النسختين)</p>
+<canvas id="seam" width="1120" height="187" aria-label="فحص التكرار"></canvas>
+
+<section id="sliders"></section>
+
+<section>
+<button class="btn" id="save">حمّل السكن 1920×640</button>
+<button class="btn" id="json" style="margin-top:8px">حمّل ملف السكن JSON</button>
+<button class="btn" id="row" style="margin-top:8px">حمّل صورة الدوائر</button>
+<p id="msg" role="status"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),W=1920,H=640;
+const mk=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
+const src=mk(),out=mk(),v={bend:0},cols=[...document.querySelectorAll('[type=color]')];
+let img=null;
+[['amp','ارتفاع الموج',0,100,40],['n','عدد الموجات',1,10,4],['lift','تفتيح الأسود',0,100,55],['shade','قوة الظل',0,200,65],['cn','عدد الدوائر',1,30,9],['rim','ظل حافة الدائرة',0,100,60],].forEach(([k,t,a,b,d])=>{
+  const l=document.createElement('label');
+  l.innerHTML=`${t}: <b>${d}</b><input type="range" min="${a}" max="${b}" value="${d}">`;
+  v[k]=d;
+  l.lastChild.oninput=e=>{v[k]=+e.target.value;l.querySelector('b').textContent=v[k];draw()};
+  $('sliders').append(l);
+});
+function draw(){
+  const s=src.getContext('2d'),o=out.getContext('2d');
+  s.clearRect(0,0,W,H);s.imageSmoothingQuality='high';
+  if(img)s.drawImage(img,0,0,W,H);
+  else cols.forEach((c,i)=>{s.fillStyle=c.value;s.fillRect(0,i*H/3,W,H/3+1)});
+  o.clearRect(0,0,W,H);
+  o.imageSmoothingQuality='high';
+  for(let x=0;x<W;x++){
+    const sx=x,y=Math.sin(x/W*v.n*2*Math.PI)*v.amp-v.amp;
+    o.drawImage(src,sx,0,1,H,x,y,1,H+2*v.amp);
+  }
+  if(v.lift){
+    const d=o.getImageData(0,0,W,H),px=d.data,g=v.lift;
+    for(let i=0;i<px.length;i+=4)if(px[i]<g&&px[i+1]<g&&px[i+2]<g)px[i]=px[i+1]=px[i+2]=g;
+    o.putImageData(d,0,0);
+  }
+  o.globalCompositeOperation='source-over';
+
+  const c=$('circles').getContext('2d');c.clearRect(0,0,1120,300);
+  const n=v.cn,r=148,gap=74,len=2*r+(n-1)*gap,x0=r;v.hq=480/(2*(r+v.bend));
+  c.canvas.width=len*v.hq;c.canvas.height=2*(r+v.bend)*v.hq;c.scale(v.hq,v.hq);c.imageSmoothingQuality='high';
+  for(let i=n-1;i>=0;i--){
+    const x=x0+(n-1-i)*gap,y=r+v.bend+Math.sin(i/2)*v.bend;
+    const p=Object.assign(document.createElement('canvas'),{width:Math.round(2*r*v.hq),height:Math.round(2*r*v.hq)}),q=p.getContext('2d');q.scale(v.hq,v.hq);q.imageSmoothingQuality='high';
+    for(let k=0;k*6*r<len;k++)q.drawImage(out,k*6*r-(x-r),0,6*r,2*r);
+    const g=q.createRadialGradient(r,r,r*.82,r,r,r);g.addColorStop(0,tint(0));g.addColorStop(1,tint(v.rim/250));q.fillStyle=g;q.fillRect(0,0,2*r,2*r);
+    q.globalCompositeOperation='destination-in';q.fillStyle='#000';q.beginPath();q.arc(r,r,r,0,7);q.fill();
+    c.save();c.globalCompositeOperation='source-atop';c.shadowColor=tint(v.shade/330);c.shadowBlur=r*.18*v.hq;c.shadowOffsetX=1e4;c.drawImage(p,x-r-1e4/v.hq,y-r,2*r,2*r);c.restore();
+    c.drawImage(p,x-r,y-r,2*r,2*r);
+  }
+  const t=$('seam').getContext('2d');
+  t.drawImage(out,0,0,560,187);t.drawImage(out,560,0,560,187);
+  t.setLineDash([10,8]);t.lineWidth=3;t.strokeStyle='#000';t.beginPath();t.moveTo(560,0);t.lineTo(560,187);t.stroke();
+}
+cols.forEach(c=>c.oninput=()=>{img=null;$('file').value='';draw()});
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const i=new Image();
+  i.onload=()=>{img=i;$('msg').textContent='';draw()};
+  i.onerror=()=>$('msg').textContent='ما قدرت أقرأ الملف، جرّب صورة PNG أو JPG.';
+  i.src=URL.createObjectURL(f);
+};
+$('save').onclick=async()=>{
+  try{
+    
+    const blob=await new Promise(r=>out.toBlob(r,'image/png'));
+    const d=window.claude&&claude.use&&await claude.use('downloads');
+    if(d)await d.save({filename:'worm-skin.png',data:blob});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='worm-skin.png';a.click()}
+  }catch(e){$('msg').textContent='ما تم التحميل، جرّب مرة ثانية.'}
+};
+$('json').onclick=async()=>{
+  try{
+    const s=Object.assign(document.createElement('canvas'),{width:1152,height:128}),c=s.getContext('2d');
+    for(let i=0;i<9;i++){c.save();c.beginPath();c.arc(i*128+64,64,64,0,7);c.clip();c.drawImage(out,i*160,0,640,640,i*128,0,128,128);c.restore()}
+    const data=JSON.stringify({len:9,glow:glows.map(g=>parseInt(g.value.slice(1),16)),file:s.toDataURL('image/png')},null,2),filename='wormTr_skin.json';
+    const d=window.claude&&claude.use&&await claude.use('downloads');
+    if(d)await d.save({filename,data});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}
+  }catch(e){$('msg').textContent='ما تم التحميل، جرّب مرة ثانية.'}
+};
+$('row').onclick=async()=>{
+  try{
+    const data=await new Promise(r=>$('circles').toBlob(r,'image/png')),filename='worm-circles.png';
+    const d=window.claude&&claude.use&&await claude.use('downloads');
+    if(d)await d.save({filename,data});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
+  }catch(e){$('msg').textContent='ما تم التحميل، جرّب مرة ثانية.'}
+};
+const darkBox=document.createElement('label');
+darkBox.textContent='لون الظل بين الدوائر ';
+const dark=Object.assign(document.createElement('input'),{type:'color',value:'#000000',oninput:()=>draw()});
+darkBox.append(dark);$('sliders').append(darkBox);
+function tint(a){return dark.value+Math.round(Math.min(1,a)*255).toString(16).padStart(2,'0')}
+const glows=Array.from({length:9},(_,i)=>{
+  const e=Object.assign(document.createElement('input'),{type:'color',value:['#ce1126','#ffffff','#ce1126'][Math.floor(i/3)],ariaLabel:'لون التوهج '+(i+1)});
+  e.style.minWidth=0;$('glows').append(e);return e;
+});
+draw();
+</script>
+</body>
+</html>
